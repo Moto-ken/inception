@@ -1,0 +1,38 @@
+services:
+  mariadb:
+    # requirements/mariadb/Dockerfile からイメージを作る（完成品は pull しない）
+    build: requirements/mariadb
+    # 課題の要件：イメージ名 = サービス名
+    image: mariadb
+    container_name: mariadb
+    # .env の中身を環境変数としてコンテナに渡す（MYSQL_DATABASE, MYSQL_USER）
+    env_file: .env
+    # 下の secrets: で定義したものを /run/secrets/<名前> として渡す
+    secrets:
+      - db_root_password
+      - db_password
+    # DB のデータはホスト側に置く → コンテナを消しても残る
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    networks:
+      - inception
+    # 落ちたら自動で再起動する（手で止めたときは除く）
+    restart: unless-stopped
+
+volumes:
+  mariadb_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /home/kemotoha/data/mariadb
+
+networks:
+  inception:
+    driver: bridge
+
+secrets:
+  db_root_password:
+    file: ../secrets/db_root_password.txt
+  db_password:
+    file: ../secrets/db_password.txt
