@@ -2,7 +2,7 @@ COMPOSE = docker compose -f srcs/docker-compose.yml
 DATA    = /home/kemotoha/data
 
 all:
-	mkdir -p $(DATA)/mariadb
+	mkdir -p $(DATA)/mariadb $(DATA)/wordpress
 	$(COMPOSE) up -d --build
 
 down:
