@@ -39,6 +39,26 @@ services:
       - mariadb
     restart: unless-stopped
 
+  nginx:
+    build: requirements/nginx
+    image: nginx
+    container_name: nginx
+    # DOMAIN_NAME を渡す（証明書の名義に使う）
+    env_file: .env
+    # 外への入り口はここだけ：VM の 443 番 → コンテナの 443 番
+    ports:
+      - "443:443"
+    # wordpress と同じボリュームを同じパスにマウントする
+    #   画像・CSS などは nginx が直接返し、PHP はパスを伝えて php-fpm に実行させるため
+    volumes:
+      - wordpress_data:/var/www/html
+    networks:
+      - inception
+    # fastcgi_pass wordpress:9000 の名前を引けるよう、wordpress を先に起動する
+    depends_on:
+      - wordpress
+    restart: unless-stopped
+
 volumes:
   mariadb_data:
     driver: local

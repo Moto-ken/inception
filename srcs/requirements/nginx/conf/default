@@ -1,0 +1,45 @@
+server {
+    # 443 番で HTTPS（ssl）を受ける。IPv4 と IPv6 の両方
+    # 80 番（HTTP）は書かない → 外への入り口は 443 番だけ
+    listen 443 ssl;
+    listen [::]:443 ssl;
+
+    server_name kemotoha.42.fr;
+
+    # TLS の証明書と秘密鍵（entrypoint.sh が起動時に作る）
+    ssl_certificate     /etc/nginx/ssl/inception.crt;
+    ssl_certificate_key /etc/nginx/ssl/inception.key;
+
+    # 課題の要件：TLSv1.2 と TLSv1.3 だけ
+    #   nginx.conf（全体の設定）では TLSv1 / TLSv1.1 も許可されているので、ここで上書きする
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    # WordPress のファイルの場所（wordpress コンテナと同じボリュームを同じパスにマウント）
+    root /var/www/html;
+    index index.php index.html;
+
+    # 通常のリクエスト
+    #   1. そのファイルがあれば返す（画像・CSS・JS など）
+    #   2. そのディレクトリがあれば返す
+    #   3. どちらもなければ index.php に渡す（WordPress の「きれいな URL」のため）
+    location / {
+        try_files $uri $uri/ /index.php?$args;
+    }
+
+    # .php で終わるリクエストは、wordpress コンテナの php-fpm に実行してもらう
+    location ~ \.php$ {
+        # ファイルがなければ 404（存在しない .php を php-fpm に渡さない）
+        try_files $uri =404;
+
+        # FastCGI（nginx と php-fpm の間の通信方式）の標準のパラメータ
+        include fastcgi_params;
+
+        # 渡し先：compose のサービス名 wordpress の 9000 番
+        fastcgi_pass wordpress:9000;
+
+        # php-fpm に「どのファイルを実行するか」をフルパスで伝える
+        #   例：/var/www/html + /index.php → /var/www/html/index.php
+        #   wordpress コンテナでも同じパスにファイルがあるので、php-fpm が見つけられる
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+    }
+}
